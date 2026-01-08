@@ -1,0 +1,194 @@
+@startuml Elevator System Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+
+' Enums
+enum Direction {
+    UP
+    DOWN
+    IDLE
+}
+
+enum ElevatorState {
+    MOVING
+    STOPPED
+    IDLE
+    MAINTENANCE
+}
+
+enum DoorState {
+    OPEN
+    CLOSED
+    OPENING
+    CLOSING
+}
+
+' Request
+class Request {
+    - sourceFloor: int
+    - destinationFloor: int
+    - direction: Direction
+    - timestamp: long
+    + getSourceFloor(): int
+    + getDestinationFloor(): int
+    + getDirection(): Direction
+}
+
+' Button Interface
+interface Button {
+    + press(): void
+    + isPressed(): boolean
+    + reset(): void
+}
+
+class HallButton implements Button {
+    - floor: int
+    - direction: Direction
+    - pressed: boolean
+    + press(): void
+    + getFloor(): int
+    + getDirection(): Direction
+}
+
+class ElevatorButton implements Button {
+    - destinationFloor: int
+    - pressed: boolean
+    + press(): void
+    + getDestinationFloor(): int
+}
+
+' Door
+class Door {
+    - state: DoorState
+    + open(): void
+    + close(): void
+    + isOpen(): boolean
+    + getState(): DoorState
+}
+
+' Display
+class Display {
+    - floor: int
+    - direction: Direction
+    + update(floor: int, direction: Direction): void
+    + show(): void
+}
+
+' Elevator
+class Elevator {
+    - id: int
+    - currentFloor: int
+    - direction: Direction
+    - state: ElevatorState
+    - door: Door
+    - display: Display
+    - capacity: int
+    - currentLoad: int
+    - upStops: TreeSet<Integer>
+    - downStops: TreeSet<Integer>
+    - buttons: List<ElevatorButton>
+    + addStop(floor: int): void
+    + move(): void
+    - processRequests(): void
+    - processUpRequests(): void
+    - processDownRequests(): void
+    - moveToFloor(floor: int): void
+    - openDoor(): void
+    + getCurrentFloor(): int
+    + getDirection(): Direction
+    + isAvailable(): boolean
+    + getPendingStops(): int
+}
+
+' Floor
+class Floor {
+    - floorNumber: int
+    - upButton: HallButton
+    - downButton: HallButton
+    - display: Display
+    + pressUpButton(): void
+    + pressDownButton(): void
+    + getFloorNumber(): int
+}
+
+' Building
+class Building {
+    - numFloors: int
+    - floors: List<Floor>
+    - elevators: List<Elevator>
+    + getElevators(): List<Elevator>
+    + getFloors(): List<Floor>
+    + getNumFloors(): int
+}
+
+' Scheduling Strategy Interface
+interface ElevatorSchedulingStrategy {
+    + selectElevator(elevators: List<Elevator>, request: Request): Elevator
+}
+
+class LookSchedulingStrategy implements ElevatorSchedulingStrategy {
+    + selectElevator(elevators: List<Elevator>, request: Request): Elevator
+    - calculateScore(elevator: Elevator, request: Request): int
+}
+
+class NearestElevatorStrategy implements ElevatorSchedulingStrategy {
+    + selectElevator(elevators: List<Elevator>, request: Request): Elevator
+}
+
+' Elevator Controller
+class ElevatorController {
+    - building: Building
+    - strategy: ElevatorSchedulingStrategy
+    - pendingRequests: Queue<Request>
+    - executor: ExecutorService
+    + setStrategy(strategy: ElevatorSchedulingStrategy): void
+    + requestElevator(source: int, destination: int): void
+    + shutdown(): void
+    + displayStatus(): void
+}
+
+' Relationships
+Elevator "1" *-- "1" Door : has
+Elevator "1" *-- "1" Display : has
+Elevator "1" *-- "*" ElevatorButton : has
+Elevator "1" -- "1" ElevatorState
+Elevator "1" -- "1" Direction
+
+Floor "1" *-- "1" HallButton : upButton
+Floor "1" *-- "1" HallButton : downButton
+Floor "1" *-- "1" Display : has
+
+Building "1" *-- "*" Floor : contains
+Building "1" *-- "*" Elevator : contains
+
+ElevatorController "1" o-- "1" Building : manages
+ElevatorController "1" --> "1" ElevatorSchedulingStrategy : uses
+ElevatorController "1" o-- "*" Request : processes
+
+Door "1" -- "1" DoorState
+
+Request "1" -- "1" Direction
+
+note right of ElevatorSchedulingStrategy
+  <b>Strategy Pattern</b>
+  Allows different scheduling
+  algorithms:
+  - LOOK Algorithm
+  - Nearest Elevator
+  - Zone-based
+end note
+
+note right of Elevator
+  <b>State Machine</b>
+  Manages elevator state
+  transitions and movement
+end note
+
+note right of ElevatorController
+  <b>Controller Pattern</b>
+  Central coordinator for
+  request dispatching
+end note
+
+@enduml
